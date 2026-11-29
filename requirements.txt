@@ -19,3 +19,8 @@ scipy==1.18.1
 tabulate==0.10.0
 threadpoolctl==3.8.0
 tzdata==2026.6
+# models and tuning (CPU build of PyTorch: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu)
+torch==2.15.0
+torch_geometric==2.8.1
+lightgbm==4.7.0
+optuna==5.0.0
