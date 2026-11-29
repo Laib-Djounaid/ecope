@@ -16,3 +16,4 @@ data/raw_pests/*.parquet
 data/raw_pests/_ckpt_*.pkl
 build/
 figures/preview/
+data/gbif_derived/pests_records_used.csv
