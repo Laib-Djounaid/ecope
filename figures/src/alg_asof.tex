@@ -1,0 +1,24 @@
+% Pseudo-algorithm of as-of message passing, removed from main_asof.tex on 2026-11-29 (it duplicated
+% the equations and Figure fig:ecopegat). To restore it: paste the block after the 'Complexity'
+% paragraph of main_asof.tex and put back in the preamble:
+%   \usepackage{algorithm}
+%   \usepackage{algpseudocode}
+
+\begin{algorithm}[t]
+\caption{As-of message passing in \Masof{} (one forward pass; pathogen features, pests use the analogous variables of Section~\ref{sec:dataset}).}
+\label{alg:asof}
+\begin{algorithmic}[1]
+\Require graph $E$; survey years $t$; per-node sorted record years $R_j$ and first years per species $F_j$; cumulative effort tables $P_j$; node features $x$; context $c$
+\For{each edge $(j \to i) \in E$} \Comment{once, before training}
+  \State $n \gets |\{r \in R_j : r < t_i\}|$ \Comment{binary search}
+  \State $s \gets |\{f \in F_j : f < t_i\}|$; \quad $e \gets P_j[t_i - 2000]$
+  \State $x_{j \to i} \gets [\log(1+n),\ s,\ \mathbb{1}[n>0],\ \log(1+e)]$; \quad $a_{j \to i} \gets [d_{ji}/50,\ (t_i - t_j)/10]$
+\EndFor
+\State $p_v \gets f_\phi(c_v)$ for all $v \in V$ \Comment{EcoPE}
+\State $h_i \gets \mathrm{GELU}(\mathrm{LN}(W_h [x_i \,\|\, p_i]))$ for all $i$
+\State $m_{j \to i} \gets \mathrm{GELU}(\mathrm{LN}(W_m [x_{j \to i} \,\|\, p_j \,\|\, a_{j \to i}]))$ for all $(j \to i) \in E$
+\State $\alpha_{ji} \gets \mathrm{softmax}_{j \in \mathcal{N}(i)}\big(w_2^\top \mathrm{LeakyReLU}(W_1 [h_i \,\|\, m_{j \to i}])\big)$
+\State $z_i \gets \sum_{j \in \mathcal{N}(i)} \alpha_{ji}\, m_{j \to i}$
+\State \Return $\hat{y}_i \gets \sigma\big(\mathrm{MLP}([h_i \,\|\, z_i])\big)$ for all $i$
+\end{algorithmic}
+\end{algorithm}

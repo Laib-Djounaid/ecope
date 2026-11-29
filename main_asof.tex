@@ -22,8 +22,6 @@
 \usepackage{placeins}
 \usepackage{xcolor}
 \usepackage{adjustbox}
-\usepackage{algorithm}
-\usepackage{algpseudocode}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,patterns}
 
@@ -295,7 +293,7 @@ The causal rule is a sufficient condition, but it deletes every edge with $t_j >
 x_{j \to i} = x_j(t_i), \qquad a_{j \to i} = \big[\,d_{ji}/50\ \text{km},\ (t_i - t_j)/10\,\big],
 \label{eq:asof}
 \end{equation}
-where $x_{j \to i}$ is the as-of feature vector of edge $j \to i$, computed with the same definition as the node features but from records with year $< t_i$; and $a_{j \to i}$ are the edge attributes, the scaled distance and the signed difference of survey years. For $j = i$ the as-of features reproduce the node features exactly, $x_i(t_i) = x_i$, so that node and edge features share one definition. Algorithm~\ref{alg:asof} gives the complete forward pass.
+where $x_{j \to i}$ is the as-of feature vector of edge $j \to i$, computed with the same definition as the node features but from records with year $< t_i$; and $a_{j \to i}$ are the edge attributes, the scaled distance and the signed difference of survey years. For $j = i$ the as-of features reproduce the node features exactly, $x_i(t_i) = x_i$, so that node and edge features share one definition.
 
 \begin{proposition}[As-of message passing is leak-free and keeps every edge]
 \label{prop:asof}
@@ -308,26 +306,7 @@ With one as-of attention layer (Equations~\eqref{eq:asof}--\eqref{eq:readout}), 
 
 The guarantee is exact for one layer. With two layers, the message from $j$ to $i$ would contain $j$'s own aggregate of its neighbours, whose features would have to be evaluated at the date of the final receiver along each path; we therefore use a single attention layer, and the second-hop information is supplied by the as-of features themselves, which count records in a 50~km buffer around each neighbour.
 
-\textit{Complexity.} Algorithm~\ref{alg:asof} summarises the computation. For each node $j$ the years of its buffer records are sorted once, and the effort counts are stored as cumulative sums over years. The as-of count of an edge is then one binary search, and the as-of effort one table lookup, so that the edge features cost $O(|E| \log R_{\max} + |V|\,Y)$ time, where $R_{\max}$ is the largest number of records in a buffer and $Y$ the number of years, and $O(|E|\,d)$ memory for $d$ edge features. They are computed once, before training. The attention layer costs $O(|E|\,h)$ per forward pass for hidden width $h$, the same order as one GAT layer. The pathogen development graph has 459{,}584 directed edges; edge deletion would keep 389{,}780 of them.
-
-\begin{algorithm}[t]
-\caption{As-of message passing in \Masof{} (one forward pass; pathogen features, pests use the analogous variables of Section~\ref{sec:dataset}).}
-\label{alg:asof}
-\begin{algorithmic}[1]
-\Require graph $E$; survey years $t$; per-node sorted record years $R_j$ and first years per species $F_j$; cumulative effort tables $P_j$; node features $x$; context $c$
-\For{each edge $(j \to i) \in E$} \Comment{once, before training}
-  \State $n \gets |\{r \in R_j : r < t_i\}|$ \Comment{binary search}
-  \State $s \gets |\{f \in F_j : f < t_i\}|$; \quad $e \gets P_j[t_i - 2000]$
-  \State $x_{j \to i} \gets [\log(1+n),\ s,\ \mathbb{1}[n>0],\ \log(1+e)]$; \quad $a_{j \to i} \gets [d_{ji}/50,\ (t_i - t_j)/10]$
-\EndFor
-\State $p_v \gets f_\phi(c_v)$ for all $v \in V$ \Comment{EcoPE}
-\State $h_i \gets \mathrm{GELU}(\mathrm{LN}(W_h [x_i \,\|\, p_i]))$ for all $i$
-\State $m_{j \to i} \gets \mathrm{GELU}(\mathrm{LN}(W_m [x_{j \to i} \,\|\, p_j \,\|\, a_{j \to i}]))$ for all $(j \to i) \in E$
-\State $\alpha_{ji} \gets \mathrm{softmax}_{j \in \mathcal{N}(i)}\big(w_2^\top \mathrm{LeakyReLU}(W_1 [h_i \,\|\, m_{j \to i}])\big)$
-\State $z_i \gets \sum_{j \in \mathcal{N}(i)} \alpha_{ji}\, m_{j \to i}$
-\State \Return $\hat{y}_i \gets \sigma\big(\mathrm{MLP}([h_i \,\|\, z_i])\big)$ for all $i$
-\end{algorithmic}
-\end{algorithm}
+\textit{Complexity.} For each node $j$ the years of its buffer records are sorted once, and the effort counts are stored as cumulative sums over years. The as-of count of an edge is then one binary search, and the as-of effort one table lookup, so that the edge features cost $O(|E| \log R_{\max} + |V|\,Y)$ time, where $R_{\max}$ is the largest number of records in a buffer and $Y$ the number of years, and $O(|E|\,d)$ memory for $d$ edge features. They are computed once, before training. The attention layer costs $O(|E|\,h)$ per forward pass for hidden width $h$, the same order as one GAT layer. The pathogen development graph has 459{,}584 directed edges; edge deletion would keep 389{,}780 of them.
 
 \item \textbf{Ecological Positional Encoding (EcoPE).} The ecological context $c_v$ of every node (SoilClim PC1 and PC2, latitude, longitude and one-hot biome for pathogens; WorldClim bio1, bio5, bio6, bio12, latitude and longitude for pests) is mapped by an encoder $f_\phi$ to a positional embedding,
 \begin{equation}
